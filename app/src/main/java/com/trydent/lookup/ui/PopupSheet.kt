@@ -83,7 +83,10 @@ fun PopupSheet(model: LookupModel, actions: ResultActions, onFinished: () -> Uni
     val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenH = constraints.maxHeight.toFloat()
-        val topInset = WindowInsets.statusBars.getTop(density)
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val resTop = if (resId > 0) context.resources.getDimensionPixelSize(resId) else 0
+        val topInset = max(WindowInsets.statusBars.getTop(density), resTop)
         val expandedH = screenH - topInset - with(density) { 8.dp.toPx() }
         val collapsedH = min(screenH * 0.5f, expandedH)
 

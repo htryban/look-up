@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -321,22 +323,26 @@ private fun SenseView(n: Int, s: Sense, actions: ResultActions) {
 @Composable
 private fun WordList(label: String, words: List<String>, actions: ResultActions) {
     if (words.isEmpty()) return
-    FlowRow(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.Center) {
+    val shown = words.take(10)
+    // Each word is a 40dp-tall touch target; the negative-free layout keeps the line visually tight.
+    FlowRow(Modifier.padding(top = 0.dp), verticalArrangement = Arrangement.Center) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 6.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(end = 6.dp).heightIn(min = 40.dp).wrapContentHeight(Alignment.CenterVertically),
         )
-        words.take(10).forEachIndexed { i, w ->
+        shown.forEachIndexed { i, w ->
             Text(
-                if (i < words.take(10).lastIndex) "$w," else w,
+                if (i < shown.lastIndex) "$w," else w,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { actions.onWord(w) }
-                    .padding(end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    .heightIn(min = 40.dp)
+                    .padding(horizontal = 4.dp)
+                    .wrapContentHeight(Alignment.CenterVertically),
             )
         }
     }
