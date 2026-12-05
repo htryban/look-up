@@ -2,6 +2,7 @@ package com.trydent.lookup.dict
 
 import android.text.Html
 import android.util.Log
+import com.trydent.lookup.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.FileNotFoundException
@@ -45,6 +46,7 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
     private val targets = ThreadLocal<MutableList<String>>()
 
     private fun fetch(title: String): Fetched {
+        if (BuildConfig.DEBUG) Log.d(TAG, "wiktionary GET $title")
         var conn: HttpURLConnection? = null
         try {
             val path = URLEncoder.encode(title.replace(' ', '_'), "UTF-8")
@@ -62,8 +64,10 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
         } catch (e: FileNotFoundException) {
             return Fetched(emptyList(), null)
         } catch (e: UnknownHostException) {
+            Log.w(TAG, "wiktionary: no connection (${e.message})")
             return Fetched(emptyList(), "No connection")
         } catch (e: ConnectException) {
+            Log.w(TAG, "wiktionary: connect failed (${e.message})")
             return Fetched(emptyList(), "No connection")
         } catch (e: SocketTimeoutException) {
             return Fetched(emptyList(), "Wiktionary didn't respond")
@@ -78,8 +82,12 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
         }
     }
 
+    private val nestedList = Regex("<(ul|ol|dl)\\b.*?</\\1>", RegexOption.DOT_MATCHES_ALL)
+
+    /** HTML to plain text; nested sub-definition lists are dropped (the popup shows one level). */
     private fun plain(html: String?): String =
-        if (html.isNullOrBlank()) "" else Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim()
+        if (html.isNullOrBlank()) "" else Html.fromHtml(html.replace(nestedList, ""), Html.FROM_HTML_MODE_COMPACT)
+            .toString().replace(Regex("\\s*\\n\\s*"), " ").trim()
 
     private val formWord = Regex("\\bof\\b", RegexOption.IGNORE_CASE)
     private val href = Regex("href=\"(?:\\./|/wiki/)([^\"#?]+)")
@@ -127,6 +135,10 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
 
     /** "present participle of run" -> "run": the first wiki link after the word "of". */
     private fun formOfTarget(html: String, text: String): String? {
+        Regex("form-of-definition-link[^>]*>.*?href=\"(?:\\./|/wiki/)([^\"#?]+)", RegexOption.DOT_MATCHES_ALL).find(html)?.let { m ->
+            runCatching { URLDecoder.decode(m.groupValues[1].replace("+", "%2B"), "UTF-8") }.getOrNull()
+                ?.replace('_', ' ')?.takeIf { it.isNotBlank() && it.length < 40 }?.let { return it }
+        }
         val m = formWord.find(text) ?: return null
         if (m.range.first > 60) return null
         val ofHtml = formWord.find(html) ?: return null
@@ -138,13 +150,16 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
     private fun formTargets(entries: List<WordEntry>, query: String): List<WordEntry> {
         val list = targets.get().orEmpty().take(2)
         targets.remove()
-        val off = offline ?: return emptyList()
         val have = entries.map { it.headword.lowercase(Locale.ROOT) }.toSet()
         val out = ArrayList<WordEntry>()
         for (t in list) {
             if (t.lowercase(Locale.ROOT) in have) continue
             try {
-                off.lookupLemma(t, query).firstOrNull()?.let(out::add)
+                // Offline first; else the target's own Wiktionary page.
+                val e = offline?.lookupLemma(t, query)?.firstOrNull()
+                    ?: fetch(t).entries.firstOrNull()?.copy(formOf = query)
+                targets.remove()
+                if (e != null) out += e
             } catch (e: Exception) {
                 Log.w(TAG, "form target lookup failed", e)
             }

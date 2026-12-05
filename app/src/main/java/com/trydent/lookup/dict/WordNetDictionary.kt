@@ -209,32 +209,33 @@ internal class WordNetDictionary(context: Context) {
         for (r in rows) for (p in split(r.pron)) {
             val i = p.indexOf(':')
             if (i < 0) continue
-            val variety = p.substring(0, i).ifEmpty { null }
+            val variety = p.substring(0, i).takeIf { it == "US" || it == "GB" }
             val ipa = p.substring(i + 1)
             if (ipa.isEmpty()) continue
             if (ipa in seen) {
                 if (seen[ipa] != variety) seen[ipa] = null // same sound for US and GB: no label
             } else seen[ipa] = variety
         }
-        return seen.entries.map { Pronunciation(it.key, it.value) }.sortedBy { if (it.variety == "US") 0 else if (it.variety == null) 1 else 2 }
+        return seen.entries.map { Pronunciation(it.key, it.value) }.sortedBy { if (it.variety == "US") 0 else if (it.variety == null) 1 else 2 }.take(3)
     }
 
     // ---- close spellings --------------------------------------------------------------------
 
     private fun closeSpellings(d: SQLiteDatabase, word: String): List<String> {
         val w = word.lowercase(Locale.ROOT)
-        if (w.length < 3 || w.length > 24) return emptyList()
+        if (w.length < 4 || w.length > 24) return emptyList()
         val prefix = w.take(if (w.length >= 5) 3 else 2)
         val out = ArrayList<Pair<String, Int>>()
         d.rawQuery(
             "SELECT DISTINCT e.lemma FROM key k JOIN entry e ON e.id = k.entry WHERE k.k >= ? AND k.k < ? AND k.form = 0 " +
-                "AND length(k.k) BETWEEN ? AND ? LIMIT 4000",
-            arrayOf(prefix, prefix + "￿", (w.length - 1).toString(), (w.length + 1).toString()),
+                "AND length(k.k) BETWEEN ${w.length - 1} AND ${w.length + 1} LIMIT 6000",
+            arrayOf(prefix, prefix + "\uFFFF"),
         ).use { c ->
             val maxDist = if (w.length >= 8) 2 else 1
             while (c.moveToNext()) {
                 val lemma = c.getString(0)
                 if (lemma.contains(' ') || lemma.contains('-')) continue
+                if (lemma.drop(1).any { it.isUpperCase() } && !word.drop(1).any { it.isUpperCase() }) continue
                 val dist = editDistance(w, lemma.lowercase(Locale.ROOT), maxDist)
                 if (dist in 1..maxDist) out += lemma to dist
             }
