@@ -3,4 +3,37 @@
     <string name="app_name">Look Up</string>
     <string name="look_up">Look up</string>
     <string name="define">Define</string>
+
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="speak">Pronounce</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="search_web">Search the web</string>
+    <string name="wiktionary">Wiktionary</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="clear">Clear</string>
+    <string name="show_more">Show %1$d more</string>
+    <string name="form_of">‘%1$s’ is a form of %2$s</string>
+    <string name="pronunciation_tag">%1$s</string>
+    <string name="similar">Similar:</string>
+    <string name="opposite">Opposite:</string>
+    <string name="no_definition">No definition for ‘%1$s’</string>
+    <string name="pick_a_word">Pick a word</string>
+    <string name="pick_a_word_hint">Look up one word at a time.</string>
+    <string name="did_you_mean">Did you mean</string>
+    <string name="source_wordnet">Open English WordNet · CC BY 4.0</string>
+    <string name="source_wiktionary">Wiktionary · CC BY-SA 4.0</string>
+
+    <string name="search_hint">Look up a word</string>
+    <string name="how_to_title">How to use</string>
+    <string name="how_to_body">Select a word in any app, then tap “Look up” in the selection menu (it may be under ⋮) or tap “Define”. The definition appears over the app you are in.</string>
+    <string name="settings_title">Settings</string>
+    <string name="setting_online">Use Wiktionary when a word isn’t in the offline dictionary</string>
+    <string name="define_status_us">“Define” opens Look Up</string>
+    <string name="define_status_other">“Define” opens %1$s</string>
+    <string name="define_status_ask">“Define” asks which app to use</string>
+    <string name="define_status_none">No app handles “Define”</string>
+    <string name="about_title">About</string>
+    <string name="about_body">Definitions: Open English WordNet (CC BY 4.0) works offline. Wiktionary (CC BY-SA 4.0) is used online when a word is missing.</string>
 </resources>
