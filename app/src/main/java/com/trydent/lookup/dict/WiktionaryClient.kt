@@ -29,15 +29,32 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
         if (c.text.isEmpty()) return LookupResult("", emptyList(), Source.WIKTIONARY)
         val cached = synchronized(cache) { cache[c.text] }
         if (cached != null) return LookupResult(c.text, cached, Source.WIKTIONARY)
-        val titles = linkedSetOf(c.text, c.text.lowercase(Locale.ROOT), TextCleanup.capitalize(c.text.lowercase(Locale.ROOT)))
+        val lower = c.text.lowercase(Locale.ROOT)
+        // Text selected from buttons and headings is often ALL CAPS ("THE" is a symbol page on Wiktionary):
+        // try the lowercase word first, but keep it only if it has an English section (acronyms stay as typed).
+        val allCaps = c.text.length > 1 && c.text.any { it.isLetter() } && c.text == c.text.uppercase(Locale.ROOT)
+        val titles = if (allCaps) linkedSetOf(lower, c.text, TextCleanup.capitalize(lower))
+        else linkedSetOf(c.text, lower, TextCleanup.capitalize(lower))
+        var notEnglish: List<WordEntry>? = null
         for (title in titles) {
             val f = fetch(title)
-            if (f.error != null) return LookupResult(c.text, emptyList(), Source.WIKTIONARY, onlineError = f.error)
+            if (f.error != null) {
+                if (notEnglish != null) break
+                return LookupResult(c.text, emptyList(), Source.WIKTIONARY, onlineError = f.error)
+            }
             if (f.entries.isNotEmpty()) {
+                if (allCaps && title == lower && f.entries.any { e -> e.groups.any { " · " in it.partOfSpeech } }) {
+                    notEnglish = f.entries
+                    continue
+                }
                 val all = f.entries + formTargets(f.entries, c.text)
                 synchronized(cache) { cache[c.text] = all }
                 return LookupResult(c.text, all, Source.WIKTIONARY)
             }
+        }
+        if (notEnglish != null) {
+            synchronized(cache) { cache[c.text] = notEnglish }
+            return LookupResult(c.text, notEnglish, Source.WIKTIONARY)
         }
         synchronized(cache) { cache[c.text] = emptyList() }
         return LookupResult(c.text, emptyList(), Source.WIKTIONARY)
@@ -85,9 +102,16 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
     private val nestedList = Regex("<(ul|ol|dl)\\b.*?</\\1>", RegexOption.DOT_MATCHES_ALL)
 
     /** HTML to plain text; nested sub-definition lists are dropped (the popup shows one level). */
-    private fun plain(html: String?): String =
-        if (html.isNullOrBlank()) "" else Html.fromHtml(html.replace(nestedList, ""), Html.FROM_HTML_MODE_COMPACT)
-            .toString().replace(Regex("\\s*\\n\\s*"), " ").trim()
+    private fun plain(html: String?): String {
+        if (html.isNullOrBlank()) return ""
+        var h = html.replace(nestedList, "")
+        // The API sometimes sends a sub-sense list that is never closed ("…writer(s).<ol><li>Excluding…"):
+        // drop from the stray opening tag on (those sub-senses come again as their own definitions).
+        openList.find(h)?.let { h = h.substring(0, it.range.first) }
+        return Html.fromHtml(h, Html.FROM_HTML_MODE_COMPACT).toString().replace(Regex("\\s*\\n\\s*"), " ").trim()
+    }
+
+    private val openList = Regex("<(ul|ol|dl)\\b", RegexOption.IGNORE_CASE)
 
     private val formWord = Regex("\\bof\\b", RegexOption.IGNORE_CASE)
     private val href = Regex("href=\"(?:\\./|/wiki/)([^\"#?]+)")

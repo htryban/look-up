@@ -214,15 +214,34 @@ private fun Skeleton() {
 @Composable
 private fun EntryView(entry: WordEntry, actions: ResultActions) {
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            entry.headword,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 42.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
         val speak = actions.onSpeak
-        if (entry.pronunciations.isNotEmpty() || speak != null) {
+        val speakButton: @Composable () -> Unit = {
+            if (speak != null) {
+                IconButton(onClick = { speak(entry.headword) }) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.VolumeUp,
+                        stringResource(R.string.speak),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                entry.headword,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 42.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            // No pronunciation (Wiktionary, many phrases): the speaker sits beside the headword.
+            if (entry.pronunciations.isEmpty()) {
+                Spacer(Modifier.width(4.dp))
+                speakButton()
+            }
+        }
+        if (entry.pronunciations.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -243,15 +262,7 @@ private fun EntryView(entry: WordEntry, actions: ResultActions) {
                         )
                     }
                 }
-                if (speak != null) {
-                    IconButton(onClick = { speak(entry.headword) }) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.VolumeUp,
-                            stringResource(R.string.speak),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                speakButton()
             }
         }
         entry.formOf?.let {
