@@ -1,0 +1,159 @@
+package com.trydent.lookup.dict
+
+import android.text.Html
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.net.ConnectException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.net.UnknownHostException
+import java.util.Locale
+
+/** Online fallback: the Wiktionary REST "definition" endpoint. */
+internal class WiktionaryClient(private val offline: WordNetDictionary?) {
+    private class Fetched(val entries: List<WordEntry>, val error: String?)
+
+    private val cache = object : LinkedHashMap<String, List<WordEntry>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<WordEntry>>?) = size > CACHE_SIZE
+    }
+
+    fun lookup(raw: String): LookupResult {
+        val c = TextCleanup.clean(raw)
+        if (c.text.isEmpty()) return LookupResult("", emptyList(), Source.WIKTIONARY)
+        val cached = synchronized(cache) { cache[c.text] }
+        if (cached != null) return LookupResult(c.text, cached, Source.WIKTIONARY)
+        val titles = linkedSetOf(c.text, c.text.lowercase(Locale.ROOT), TextCleanup.capitalize(c.text.lowercase(Locale.ROOT)))
+        for (title in titles) {
+            val f = fetch(title)
+            if (f.error != null) return LookupResult(c.text, emptyList(), Source.WIKTIONARY, onlineError = f.error)
+            if (f.entries.isNotEmpty()) {
+                val all = f.entries + formTargets(f.entries, c.text)
+                synchronized(cache) { cache[c.text] = all }
+                return LookupResult(c.text, all, Source.WIKTIONARY)
+            }
+        }
+        synchronized(cache) { cache[c.text] = emptyList() }
+        return LookupResult(c.text, emptyList(), Source.WIKTIONARY)
+    }
+
+    private val targets = ThreadLocal<MutableList<String>>()
+
+    private fun fetch(title: String): Fetched {
+        var conn: HttpURLConnection? = null
+        try {
+            val path = URLEncoder.encode(title.replace(' ', '_'), "UTF-8")
+            conn = (URL("https://en.wiktionary.org/api/rest_v1/page/definition/$path?redirect=true").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000
+                readTimeout = 6000
+                setRequestProperty("User-Agent", "LookUp/0.1 (Android dictionary app)")
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            if (code == 404) return Fetched(emptyList(), null)
+            if (code !in 200..299) return Fetched(emptyList(), "Wiktionary didn't respond")
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            return Fetched(parse(title, JSONObject(body)), null)
+        } catch (e: FileNotFoundException) {
+            return Fetched(emptyList(), null)
+        } catch (e: UnknownHostException) {
+            return Fetched(emptyList(), "No connection")
+        } catch (e: ConnectException) {
+            return Fetched(emptyList(), "No connection")
+        } catch (e: SocketTimeoutException) {
+            return Fetched(emptyList(), "Wiktionary didn't respond")
+        } catch (e: IOException) {
+            Log.w(TAG, "wiktionary io", e)
+            return Fetched(emptyList(), "Wiktionary didn't respond")
+        } catch (e: Exception) {
+            Log.w(TAG, "wiktionary parse", e)
+            return Fetched(emptyList(), "Wiktionary didn't respond")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun plain(html: String?): String =
+        if (html.isNullOrBlank()) "" else Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim()
+
+    private val formWord = Regex("\\bof\\b", RegexOption.IGNORE_CASE)
+    private val href = Regex("href=\"(?:\\./|/wiki/)([^\"#?]+)")
+
+    private fun parse(title: String, root: JSONObject): List<WordEntry> {
+        val sections = ArrayList<Triple<String, String, JSONObject>>() // lang code, language name, section
+        val keys = root.keys().asSequence().toList()
+        for (code in listOf("en") + keys.filter { it != "en" }) {
+            val arr: JSONArray = root.optJSONArray(code) ?: continue
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                sections += Triple(code, o.optString("language", code), o)
+            }
+        }
+        val hasEnglish = sections.any { it.first == "en" }
+        val wanted = if (hasEnglish) sections.filter { it.first == "en" } else sections
+        val formTargets = ArrayList<String>()
+        val groups = ArrayList<PosGroup>()
+        for ((code, language, sec) in wanted) {
+            val pos = sec.optString("partOfSpeech", "").lowercase(Locale.ROOT).ifEmpty { "entry" }
+            val label = if (code == "en") pos else "$language · $pos"
+            val defs = sec.optJSONArray("definitions") ?: continue
+            val senses = ArrayList<Sense>()
+            for (j in 0 until defs.length()) {
+                val dobj = defs.optJSONObject(j) ?: continue
+                val html = dobj.optString("definition")
+                val text = plain(html)
+                if (text.isEmpty()) continue
+                val ex = ArrayList<String>()
+                dobj.optJSONArray("parsedExamples")?.let { pe ->
+                    for (k in 0 until pe.length()) plain(pe.optJSONObject(k)?.optString("example")).takeIf { it.isNotEmpty() }?.let(ex::add)
+                }
+                if (ex.isEmpty()) dobj.optJSONArray("examples")?.let { pe ->
+                    for (k in 0 until pe.length()) plain(pe.optString(k)).takeIf { it.isNotEmpty() }?.let(ex::add)
+                }
+                senses += Sense(text, examples = ex.take(3))
+                if (code == "en" && text.length < 90) formOfTarget(html, text)?.let { if (it !in formTargets) formTargets += it }
+            }
+            if (senses.isNotEmpty()) groups += PosGroup(label, senses.take(MAX_SENSES))
+        }
+        targets.set(formTargets)
+        if (groups.isEmpty()) return emptyList()
+        return listOf(WordEntry(headword = title, groups = groups))
+    }
+
+    /** "present participle of run" -> "run": the first wiki link after the word "of". */
+    private fun formOfTarget(html: String, text: String): String? {
+        val m = formWord.find(text) ?: return null
+        if (m.range.first > 60) return null
+        val ofHtml = formWord.find(html) ?: return null
+        val link = href.find(html, ofHtml.range.last) ?: return null
+        val t = runCatching { URLDecoder.decode(link.groupValues[1].replace("+", "%2B"), "UTF-8") }.getOrNull() ?: return null
+        return t.replace('_', ' ').takeIf { it.isNotBlank() && it.length < 40 }
+    }
+
+    private fun formTargets(entries: List<WordEntry>, query: String): List<WordEntry> {
+        val list = targets.get().orEmpty().take(2)
+        targets.remove()
+        val off = offline ?: return emptyList()
+        val have = entries.map { it.headword.lowercase(Locale.ROOT) }.toSet()
+        val out = ArrayList<WordEntry>()
+        for (t in list) {
+            if (t.lowercase(Locale.ROOT) in have) continue
+            try {
+                off.lookupLemma(t, query).firstOrNull()?.let(out::add)
+            } catch (e: Exception) {
+                Log.w(TAG, "form target lookup failed", e)
+            }
+        }
+        return out
+    }
+
+    companion object {
+        private const val CACHE_SIZE = 50
+        private const val MAX_SENSES = 12
+    }
+}

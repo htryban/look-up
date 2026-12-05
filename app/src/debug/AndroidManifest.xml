@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only test bench: am broadcast -n <pkg>/com.trydent.lookup.DebugLookupReceiver --es q running [--ez online true] -->
+        <receiver
+            android:name="com.trydent.lookup.DebugLookupReceiver"
+            android:exported="true" />
+    </application>
+</manifest>
