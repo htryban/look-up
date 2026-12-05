@@ -70,7 +70,7 @@ internal class WiktionaryClient(private val offline: WordNetDictionary?) {
             conn = (URL("https://en.wiktionary.org/api/rest_v1/page/definition/$path?redirect=true").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 4000
                 readTimeout = 6000
-                setRequestProperty("User-Agent", "LookUp/0.1 (Android dictionary app)")
+                setRequestProperty("User-Agent", "LookUp/${BuildConfig.VERSION_NAME} (Android dictionary app)")
                 setRequestProperty("Accept", "application/json")
             }
             val code = conn.responseCode

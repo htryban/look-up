@@ -5,12 +5,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- system_server (the LSPosed module) only accepts the Add to note relay broadcast from holders of this,
+         i.e. from Look Up itself. -->
+    <permission
+        android:name="com.trydent.lookup.permission.SYSTEM_RELAY"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.trydent.lookup.permission.SYSTEM_RELAY" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.DEFINE" />
         </intent>
         <intent>
             <action android:name="android.intent.action.WEB_SEARCH" />
@@ -40,27 +44,71 @@
             </intent-filter>
         </activity>
 
-        <!--
-          The popup. "Look up" in every app's text-selection menu (PROCESS_TEXT), and the handler
-          for the smart-selection "Define" button (ACTION_DEFINE, EXTRA_TEXT).
-        -->
+        <!-- The popup itself. Reached only through the aliases below. -->
         <activity
             android:name=".LookupActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/look_up"
             android:theme="@style/Theme.LookUp.Popup"
             android:taskAffinity=""
             android:excludeFromRecents="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|density|uiMode">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|density|uiMode" />
+
+        <!-- "Look up" in every app's text-selection menu (PROCESS_TEXT), under the ⋮. A setting toggles it. -->
+        <activity-alias
+            android:name=".MenuAlias"
+            android:targetActivity=".LookupActivity"
+            android:exported="true"
+            android:label="@string/look_up">
             <intent-filter android:label="@string/look_up">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <intent-filter android:label="@string/define">
-                <action android:name="android.intent.action.DEFINE" />
+        </activity-alias>
+
+        <!--
+          "Look up" in the selection bar itself, in the slot Motorola gives "Add to note"
+          (COPY_ACTION, text in "action_text"). Disabled until the LSPosed module, running in
+          system_server, enables it; that also tells the app the module is active.
+        -->
+        <activity-alias
+            android:name=".SelectionBarAlias"
+            android:targetActivity=".LookupActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/look_up">
+            <intent-filter>
+                <action android:name="moto.intent.action.COPY_ACTION" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <!--
+          Invisible relay behind "Add to note" in the ⋮ menu: hands the text to the LSPosed module
+          (a broadcast to system_server), which starts Moto Notes' service. Moto Notes only accepts
+          being started by the system.
+        -->
+        <activity
+            android:name=".AddToNoteRelayActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
+        <!-- "Add to note" in the ⋮ menu. Disabled until the LSPosed module enables it. -->
+        <activity-alias
+            android:name=".AddToNoteAlias"
+            android:targetActivity=".AddToNoteRelayActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/add_to_note">
+            <intent-filter android:label="@string/add_to_note">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

@@ -15,7 +15,7 @@ import com.trydent.lookup.ui.PopupSheet
 import com.trydent.lookup.ui.Speaker
 import com.trydent.lookup.ui.makeActions
 
-/** The popup: text from PROCESS_TEXT (EXTRA_PROCESS_TEXT) or DEFINE (EXTRA_TEXT). */
+/** The popup: text from PROCESS_TEXT (EXTRA_PROCESS_TEXT) or the Motorola selection-bar slot ("action_text"). */
 class LookupActivity : ComponentActivity() {
     private lateinit var model: LookupModel
     private lateinit var speaker: Speaker
@@ -83,6 +83,10 @@ class LookupActivity : ComponentActivity() {
     }
 
     private fun textOf(intent: Intent): String =
-        (intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT))
+        (
+            intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+                ?: intent.getStringExtra("action_text")
+                ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            )
             ?.toString()?.trim().orEmpty()
 }

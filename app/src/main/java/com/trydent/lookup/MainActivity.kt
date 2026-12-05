@@ -1,6 +1,6 @@
 package com.trydent.lookup
 
-import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -54,7 +54,7 @@ import com.trydent.lookup.ui.makeActions
 
 class MainActivity : ComponentActivity() {
     private lateinit var speaker: Speaker
-    private var defineStatus by mutableStateOf("")
+    private var barStatus by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,12 +62,12 @@ class MainActivity : ComponentActivity() {
         speaker = Speaker(this)
         val model = LookupModel(applicationContext, lifecycleScope)
         model.warmUp()
-        setContent { LookUpTheme { MainScreen(model, speaker, defineStatus) } }
+        setContent { LookUpTheme { MainScreen(model, speaker, barStatus) } }
     }
 
     override fun onResume() {
         super.onResume()
-        defineStatus = computeDefineStatus()
+        barStatus = computeBarStatus()
     }
 
     override fun onDestroy() {
@@ -75,28 +75,27 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun computeDefineStatus(): String {
-        val info = packageManager.resolveActivity(Intent(Intent.ACTION_DEFINE), PackageManager.MATCH_DEFAULT_ONLY)
-        val pkg = info?.activityInfo?.packageName
-        return when {
-            pkg == null -> getString(R.string.define_status_none)
-            pkg == packageName -> getString(R.string.define_status_us)
-            pkg == "android" -> getString(R.string.define_status_ask)
-            else -> getString(
-                R.string.define_status_other,
-                runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
-                    .getOrDefault(pkg),
-            )
-        }
+    private fun computeBarStatus(): String {
+        val on = packageManager.getComponentEnabledSetting(ComponentName(this, "com.trydent.lookup.SelectionBarAlias")) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        return getString(if (on) R.string.bar_status_on else R.string.bar_status_off)
     }
 }
 
 @Composable
-private fun MainScreen(model: LookupModel, speaker: Speaker, defineStatus: String) {
+private fun MainScreen(model: LookupModel, speaker: Speaker, barStatus: String) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     var query by remember { mutableStateOf("") }
     var online by remember { mutableStateOf(Settings.onlineFallback(context)) }
+    val menuAlias = remember { ComponentName(context, "com.trydent.lookup.MenuAlias") }
+    var menu by remember {
+        mutableStateOf(
+            context.packageManager.getComponentEnabledSetting(menuAlias).let {
+                it == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || it == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            },
+        )
+    }
 
     fun search(text: String, onlineOnly: Boolean = false) {
         if (text.isBlank()) return
@@ -169,9 +168,28 @@ private fun MainScreen(model: LookupModel, speaker: Speaker, defineStatus: Strin
                         )
                         Switch(checked = online, onCheckedChange = { online = it; Settings.setOnlineFallback(context, it) })
                     }
-                    if (defineStatus.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            defineStatus,
+                            stringResource(R.string.setting_menu),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        )
+                        Switch(
+                            checked = menu,
+                            onCheckedChange = {
+                                menu = it
+                                context.packageManager.setComponentEnabledSetting(
+                                    menuAlias,
+                                    if (it) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                    PackageManager.DONT_KILL_APP,
+                                )
+                            },
+                        )
+                    }
+                    if (barStatus.isNotEmpty()) {
+                        Text(
+                            barStatus,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

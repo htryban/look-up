@@ -21,8 +21,8 @@ android {
         applicationId = "com.trydent.lookup"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -64,6 +64,8 @@ android {
 }
 
 dependencies {
+    // libxposed API 102 for the LSPosed module; provided by LSPosed at runtime, so not packaged. See tools/build_libxposed_api.sh.
+    compileOnly(files("libs/libxposed-api-102.jar"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))
