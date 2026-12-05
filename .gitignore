@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+keystore.properties
+*.keystore
+*.jks
+captures/
+.idea/
+*.iml
+*.apk
+*.idsig
+.DS_Store
+app/src/main/assets/oewn.db
+tools/cache/

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder: an "Aa" tile. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,70 L46,38 L52,38 L62,70 L56,70 L53.5,62 L44.5,62 L42,70 Z M46,57 L52,57 L49,47 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M64,52 a8,8 0 1,1 0,16 a8,8 0 1,1 0,-16 Z M64,57 a3,3 0 1,0 0,6 a3,3 0 1,0 0,-6 Z M70,52 L75,52 L75,70 L70,70 Z" />
+</vector>
