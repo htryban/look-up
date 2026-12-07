@@ -105,4 +105,19 @@ adb logcat -s LookUpDebug
 
 ## License
 
-The app's code is [MIT](LICENSE). The dictionary data keeps the licenses above.
+Copyright (C) 2026 Henry Tryban
+
+Look Up is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License, version 3](LICENSE). Anyone who shares this app or a version of it
+must share its full source under the same license. Versions before this license change
+(commit `acc4422` and earlier) were released under the MIT License.
+
+The dictionary data keeps its own licenses: see Credits above. The LSPosed API jar
+(`app/libs/libxposed-api-102.jar`) is from [libxposed](https://github.com/libxposed/api), under
+Apache 2.0.
+
+### Name and icon
+
+The license covers the code, not the Look Up name or its icon. Use them only to refer to
+this app or in unmodified builds of it. If you publish a modified version, give it a different
+name, icon and application ID so it isn't mistaken for this app.
