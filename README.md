@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Look Up icon">
+
 # Look Up
 
 A macOS-style dictionary popup for Android. Select a word in any app, tap **Look up** in the selection
